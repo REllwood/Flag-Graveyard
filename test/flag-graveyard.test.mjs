@@ -1,0 +1,118 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { buildInventory, renderMarkdown } from "../src/analysis.mjs";
+import { scanSource } from "../src/scanner.mjs";
+
+const snapshot = {
+  capturedAt: "2026-01-01T00:00:00.000Z",
+  environments: ["staging", "production"],
+  flags: [
+    {
+      key: "finished",
+      lifecycle: "archived",
+      owner: "Team",
+      environments: {
+        staging: { mode: "fixed", variant: "on" },
+        production: { mode: "fixed", variant: "on" }
+      }
+    },
+    {
+      key: "active",
+      lifecycle: "active",
+      environments: {
+        staging: { mode: "rules" },
+        production: { mode: "rules" }
+      }
+    }
+  ]
+};
+
+test("finds literal calls and component references with source lines", () => {
+  const result = scanSource(
+    `flags.isEnabled("finished");\n<FeatureFlag name={"active"}>x</FeatureFlag>`,
+    "fixture.tsx"
+  );
+  assert.deepEqual(
+    result.references.map(({ key, line, kind }) => ({ key, line, kind })),
+    [
+      { key: "finished", line: 1, kind: "evaluation" },
+      { key: "active", line: 2, kind: "component" }
+    ]
+  );
+});
+
+test("retains dynamic references as an explicit coverage blocker", () => {
+  const scan = scanSource("flags.get(flagName)", "dynamic.ts");
+  const inventory = buildInventory(snapshot, [scan]);
+  assert.equal(inventory.dynamicReferences.length, 1);
+  assert.ok(inventory.flags.every((flag) => flag.certainty === "blocked-by-dynamic-references"));
+});
+
+test("ignores call-shaped text in comments, strings, templates and regular expressions", () => {
+  const result = scanSource(
+    [
+      '// flags.get(commentKey)',
+      'const message = "flags.isEnabled(\\"string-key\\")";',
+      "const template = `flags.get(templateKey)`;",
+      "const matcher = /flags\\.get\\(regexKey\\)/;",
+      'flags.isEnabled("real-key");'
+    ].join("\n"),
+    "lexical.ts"
+  );
+  assert.deepEqual(result.references.map((reference) => reference.key), ["real-key"]);
+  assert.equal(result.dynamicReferences.length, 0);
+});
+
+test("scans template substitutions while ignoring their literal text", () => {
+  const result = scanSource(
+    [
+      "const literal = `flags.get(templateText)`;",
+      'const active = `${flags.isEnabled("finished")}`;',
+      "const dynamic = `status: ${flags.get(dynamicKey)}`;"
+    ].join("\n"),
+    "template.ts"
+  );
+
+  assert.deepEqual(result.references.map((reference) => reference.key), ["finished"]);
+  assert.equal(result.dynamicReferences.length, 1);
+  assert.equal(result.dynamicReferences[0].keyExpression, "dynamicKey");
+});
+
+test("combines archived state, fixed variants and exact code evidence", () => {
+  const scan = scanSource('flags.isEnabled("finished")', "checkout.ts");
+  const inventory = buildInventory(snapshot, [scan]);
+  const finished = inventory.flags.find((flag) => flag.key === "finished");
+  assert.equal(finished.candidate, true);
+  assert.equal(finished.survivor, "on");
+  assert.equal(finished.references[0].file, "checkout.ts");
+  assert.equal(inventory.flags.find((flag) => flag.key === "active").candidate, false);
+});
+
+test("reports code keys absent from the supplied snapshot", () => {
+  const inventory = buildInventory(snapshot, [
+    scanSource('featureFlag("unknown-key")', "unknown.ts")
+  ]);
+  assert.deepEqual(inventory.unknownCodeKeys.map((entry) => entry.key), ["unknown-key"]);
+});
+
+test("renders cautious Markdown with coverage gaps", () => {
+  const inventory = buildInventory(snapshot, [
+    scanSource('flags.isEnabled("finished"); flags.get(dynamicKey)', "fixture.ts")
+  ]);
+  const report = renderMarkdown(inventory);
+  assert.match(report, /does not declare a flag safe to remove/i);
+  assert.match(report, /Dynamic expression/);
+  assert.match(report, /fixture\.ts:1/);
+});
+
+test("neutralises imported HTML and Markdown in reports", () => {
+  const hostileSnapshot = structuredClone(snapshot);
+  hostileSnapshot.flags[0].owner = '<img src="https://example.test/track"> **owner**';
+  const inventory = buildInventory(hostileSnapshot, [
+    scanSource('flags.isEnabled("finished")', "path/<script>.ts")
+  ]);
+  const report = renderMarkdown(inventory);
+  assert.doesNotMatch(report, /<img|<script>/);
+  assert.match(report, /&lt;img/);
+  assert.match(report, /\\\*\\\*owner\\\*\\\*/);
+});

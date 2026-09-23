@@ -1,0 +1,39 @@
+{
+  "capturedAt": "2026-07-24T05:00:00.000Z",
+  "environments": ["development", "staging", "production"],
+  "flags": [
+    {
+      "key": "checkout-v2",
+      "lifecycle": "archived",
+      "owner": "Checkout",
+      "lastChangedAt": "2026-05-12T02:00:00.000Z",
+      "environments": {
+        "development": { "mode": "fixed", "variant": "on" },
+        "staging": { "mode": "fixed", "variant": "on" },
+        "production": { "mode": "fixed", "variant": "on" }
+      }
+    },
+    {
+      "key": "recommendations-layout",
+      "lifecycle": "active",
+      "owner": "Discovery",
+      "lastChangedAt": "2026-07-20T02:00:00.000Z",
+      "environments": {
+        "development": { "mode": "rules" },
+        "staging": { "mode": "rules" },
+        "production": { "mode": "rules" }
+      }
+    },
+    {
+      "key": "legacy-receipt",
+      "lifecycle": "active",
+      "owner": "Checkout",
+      "lastChangedAt": "2026-01-05T02:00:00.000Z",
+      "environments": {
+        "development": { "mode": "fixed", "variant": "off" },
+        "staging": { "mode": "fixed", "variant": "off" },
+        "production": { "mode": "fixed", "variant": "off" }
+      }
+    }
+  ]
+}

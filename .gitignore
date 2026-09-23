@@ -1,0 +1,13 @@
+node_modules/
+coverage/
+reports/
+.DS_Store
+*.log
+
+# local-only planning and tooling
+/docs/
+.claude/
+.agents/
+.forge/
+.planning/
+.preview/

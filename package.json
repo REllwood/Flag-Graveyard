@@ -1,0 +1,24 @@
+{
+  "name": "flag-graveyard",
+  "version": "0.1.0",
+  "description": "Find feature flags whose experiment ended but whose code paths never left.",
+  "private": true,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/REllwood/FlagGraveyard.git"
+  },
+  "homepage": "https://github.com/REllwood/FlagGraveyard#readme",
+  "bugs": {
+    "url": "https://github.com/REllwood/FlagGraveyard/issues"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/cli.mjs scan examples/provider-snapshot.json examples/source --format=markdown",
+    "test": "node --test",
+    "check": "npm test && node --check src/scanner.mjs && node --check src/analysis.mjs && node --check src/cli.mjs"
+  }
+}

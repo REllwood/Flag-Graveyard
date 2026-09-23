@@ -1,0 +1,84 @@
+#!/usr/bin/env node
+
+import { lstat, readFile, readdir } from "node:fs/promises";
+import path from "node:path";
+import { buildInventory, renderMarkdown } from "./analysis.mjs";
+import { isSupportedSource, scanSource } from "./scanner.mjs";
+
+const [command, snapshotPath, sourceRoot, ...options] = process.argv.slice(2);
+const format =
+  options.find((option) => option.startsWith("--format="))?.split("=")[1] ?? "json";
+const strict = options.includes("--strict");
+
+function help() {
+  console.log(`Flag Graveyard v0.1
+
+Usage:
+  node src/cli.mjs scan <provider-snapshot.json> <source-root> [--format=json|markdown] [--strict]
+
+The scanner reads supported JavaScript and TypeScript files. It never changes
+source or contacts a flag provider. --strict exits with status one when coverage
+gaps remain.`);
+}
+
+async function collectFiles(root, current = root) {
+  const entries = await readdir(current, { withFileTypes: true });
+  const files = [];
+  for (const entry of entries.sort((first, second) => first.name.localeCompare(second.name))) {
+    if (["node_modules", ".git", "dist", "coverage"].includes(entry.name)) continue;
+    const candidate = path.join(current, entry.name);
+    const details = await lstat(candidate);
+    if (details.isSymbolicLink()) continue;
+    if (details.isDirectory()) {
+      files.push(...(await collectFiles(root, candidate)));
+    } else if (details.isFile() && isSupportedSource(entry.name)) {
+      files.push(candidate);
+    }
+  }
+  return files;
+}
+
+if (!command || command === "--help" || command === "-h") {
+  help();
+} else if (
+  command !== "scan" ||
+  !snapshotPath ||
+  !sourceRoot ||
+  !["json", "markdown"].includes(format)
+) {
+  help();
+  process.exitCode = 2;
+} else {
+  try {
+    process.stderr.write("Loading provider snapshot…\n");
+    const snapshot = JSON.parse(await readFile(path.resolve(snapshotPath), "utf8"));
+    const root = path.resolve(sourceRoot);
+    const files = await collectFiles(root);
+    process.stderr.write(`Scanning ${files.length} supported source file${files.length === 1 ? "" : "s"}…\n`);
+    const results = [];
+    for (const file of files) {
+      results.push(
+        scanSource(await readFile(file, "utf8"), path.relative(root, file))
+      );
+    }
+    process.stderr.write("Combining code references with snapshot evidence…\n");
+    const inventory = buildInventory(snapshot, results);
+    if (!inventory.ok) {
+      inventory.issues.forEach((issue) => console.error(`- ${issue}`));
+      throw new Error("The provider snapshot is invalid.");
+    }
+    console.log(
+      format === "markdown"
+        ? renderMarkdown(inventory)
+        : JSON.stringify(inventory, null, 2)
+    );
+    process.exitCode =
+      strict &&
+      (inventory.dynamicReferences.length > 0 || inventory.unknownCodeKeys.length > 0)
+        ? 1
+        : 0;
+  } catch (error) {
+    console.error(`Flag Graveyard failed: ${error.message}`);
+    process.exitCode = 2;
+  }
+}
