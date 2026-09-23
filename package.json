@@ -6,11 +6,11 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/REllwood/FlagGraveyard.git"
+    "url": "git+https://github.com/REllwood/Flag-Graveyard.git"
   },
-  "homepage": "https://github.com/REllwood/FlagGraveyard#readme",
+  "homepage": "https://github.com/REllwood/Flag-Graveyard#readme",
   "bugs": {
-    "url": "https://github.com/REllwood/FlagGraveyard/issues"
+    "url": "https://github.com/REllwood/Flag-Graveyard/issues"
   },
   "type": "module",
   "engines": {

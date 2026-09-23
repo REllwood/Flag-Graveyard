@@ -25,8 +25,8 @@ Every feature flag starts as a short experiment. Plenty are still in the code a 
 Requires Node.js 22 or newer. No `npm install` needed.
 
 ```sh
-git clone https://github.com/REllwood/FlagGraveyard.git
-cd FlagGraveyard
+git clone https://github.com/REllwood/Flag-Graveyard.git
+cd Flag-Graveyard
 npm start
 ```
 
