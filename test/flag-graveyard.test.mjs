@@ -248,13 +248,48 @@ test("reports a non-string flag key as a snapshot issue", () => {
   assert.deepEqual(inventory.issues, ["Every flag requires a non-empty string key."]);
 });
 
+test("treats boolean and number variants as named variants", () => {
+  const typed = structuredClone(snapshot);
+  typed.flags[1].environments = {
+    staging: { mode: "fixed", variant: false },
+    production: { mode: "fixed", variant: false }
+  };
+  typed.flags.push({
+    key: "numbered",
+    lifecycle: "active",
+    environments: {
+      staging: { mode: "fixed", variant: 0 },
+      production: { mode: "fixed", variant: 0 }
+    }
+  });
+  const inventory = buildInventory(typed, []);
+  assert.equal(inventory.ok, true);
+  assert.deepEqual(
+    inventory.flags.map(({ key, survivor, candidate }) => ({ key, survivor, candidate })),
+    [
+      { key: "finished", survivor: "on", candidate: true },
+      { key: "active", survivor: "false", candidate: true },
+      { key: "numbered", survivor: "0", candidate: true }
+    ]
+  );
+});
+
 test("reports a fixed environment without a named variant as a snapshot issue", () => {
   const malformed = structuredClone(snapshot);
-  malformed.flags[0].environments.production.variant = false;
+  malformed.flags[0].environments.staging.variant = "  ";
+  malformed.flags[0].environments.production.variant = null;
+  malformed.flags[1].environments = {
+    staging: { mode: "fixed", variant: { name: "on" } },
+    production: { mode: "rules" },
+    preview: { mode: "fixed", variant: ["on"] }
+  };
   const inventory = buildInventory(malformed, []);
   assert.equal(inventory.ok, false);
   assert.deepEqual(inventory.issues, [
-    'Flag "finished" is fixed in "production" without a named variant.'
+    'Flag "finished" is fixed in "staging" without a named variant.',
+    'Flag "finished" is fixed in "production" without a named variant.',
+    'Flag "active" is fixed in "staging" without a named variant.',
+    'Flag "active" is fixed in "preview" without a named variant.'
   ]);
 });
 

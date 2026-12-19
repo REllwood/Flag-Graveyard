@@ -27,7 +27,12 @@ export function validateSnapshot(input) {
       continue;
     }
     for (const [environment, state] of Object.entries(flag.environments)) {
-      if (state?.mode === "fixed" && (typeof state.variant !== "string" || !state.variant.trim())) {
+      if (state?.mode !== "fixed") continue;
+      const { variant } = state;
+      if (typeof variant === "boolean" || Number.isFinite(variant)) {
+        // Boolean and number variations are named by their string form, such as "false".
+        state.variant = String(variant);
+      } else if (typeof variant !== "string" || !variant.trim()) {
         issues.push(`Flag "${flag.key}" is fixed in "${environment}" without a named variant.`);
       }
     }
