@@ -12,18 +12,18 @@ const strict = options.includes("--strict");
 const unknownOptions = options.filter(
   (option) => option !== "--strict" && !option.startsWith("--format=")
 );
-const skippedDirectories = new Set([
+// Dependency and generated folders are skipped wherever they appear. Names that
+// can also hold real source, such as src/build, are skipped only at the root.
+const skippedEverywhere = new Set([
   ".git",
   "node_modules",
   "dist",
-  "build",
-  "out",
-  "coverage",
   ".next",
   ".nuxt",
   ".svelte-kit",
   ".turbo"
 ]);
+const skippedAtRoot = new Set(["build", "out", "coverage"]);
 
 function help() {
   console.log(`Flag Graveyard v0.1
@@ -36,16 +36,22 @@ source or contacts a flag provider. --strict exits with status one when coverage
 gaps remain.`);
 }
 
-async function collectFiles(root, current = root) {
+async function collectFiles(root, skippedFolders, current = root) {
   const entries = await readdir(current, { withFileTypes: true });
   const files = [];
   for (const entry of entries.sort((first, second) => first.name.localeCompare(second.name))) {
-    if (skippedDirectories.has(entry.name)) continue;
     const candidate = path.join(current, entry.name);
     const details = await lstat(candidate);
     if (details.isSymbolicLink()) continue;
     if (details.isDirectory()) {
-      files.push(...(await collectFiles(root, candidate)));
+      if (
+        skippedEverywhere.has(entry.name) ||
+        (current === root && skippedAtRoot.has(entry.name))
+      ) {
+        skippedFolders.push(path.relative(root, candidate));
+        continue;
+      }
+      files.push(...(await collectFiles(root, skippedFolders, candidate)));
     } else if (details.isFile() && isSupportedSource(entry.name)) {
       files.push({ path: candidate, size: details.size });
     }
@@ -69,7 +75,8 @@ if (!command || command === "--help" || command === "-h") {
     process.stderr.write("Loading provider snapshot…\n");
     const snapshot = JSON.parse(await readFile(path.resolve(snapshotPath), "utf8"));
     const root = path.resolve(sourceRoot);
-    const files = await collectFiles(root);
+    const skippedFolders = [];
+    const files = await collectFiles(root, skippedFolders);
     process.stderr.write(`Scanning ${files.length} supported source file${files.length === 1 ? "" : "s"}…\n`);
     const results = [];
     for (const file of files) {
@@ -87,7 +94,7 @@ if (!command || command === "--help" || command === "-h") {
       results.push(scanSource(await readFile(file.path, "utf8"), relative));
     }
     process.stderr.write("Combining code references with snapshot evidence…\n");
-    const inventory = buildInventory(snapshot, results);
+    const inventory = buildInventory(snapshot, results, { skippedFolders });
     if (!inventory.ok) {
       inventory.issues.forEach((issue) => console.error(`- ${issue}`));
       throw new Error("The provider snapshot is invalid.");

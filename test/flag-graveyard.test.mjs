@@ -358,18 +358,41 @@ test("skips a file over the size limit, reports it and keeps scanning", () => {
   assert.match(result.stderr, /Skipping vendor\.js/);
 });
 
-test("skips dependency and generated output folders", () => {
-  const generated = ["node_modules", "dist", "build", "out", "coverage", ".next"];
-  const result = scanTree(
-    Object.fromEntries([
-      ["source/app.ts", 'flags.get("kept");'],
-      ...generated.map((folder) => [`source/${folder}/bundle.js`, `flags.get("${folder}");`])
-    ])
-  );
-  assert.equal(result.status, 0);
+test("skips and lists generated folders but still scans src/build", () => {
+  const files = {
+    "source/app.ts": 'flags.isEnabled("finished");',
+    "source/src/build/flags.js": 'flags.isEnabled("active");',
+    "source/build/bundle.js": 'flags.get("generated");',
+    "source/coverage/report.js": 'flags.get("generated");',
+    "source/dist/bundle.js": 'flags.get("generated");',
+    "source/node_modules/package/index.js": 'flags.get("generated");',
+    "source/out/bundle.js": 'flags.get("generated");',
+    "source/packages/web/.next/page.js": 'flags.get("generated");'
+  };
+  const json = scanTree(files);
+  assert.equal(json.status, 0);
+  const inventory = JSON.parse(json.stdout);
   assert.deepEqual(
-    JSON.parse(result.stdout).unknownCodeKeys.map((entry) => entry.key),
-    ["kept"]
+    inventory.flags.map((flag) => [flag.key, flag.references.map((reference) => reference.file)]),
+    [
+      ["finished", ["app.ts"]],
+      ["active", [path.join("src", "build", "flags.js")]]
+    ]
+  );
+  assert.deepEqual(inventory.unknownCodeKeys, []);
+  assert.deepEqual(inventory.skippedFolders, [
+    "build",
+    "coverage",
+    "dist",
+    "node_modules",
+    "out",
+    path.join("packages", "web", ".next")
+  ]);
+  const markdown = scanTree(files, "--format=markdown", "--strict");
+  assert.equal(markdown.status, 0);
+  assert.match(
+    markdown.stdout,
+    /Folders skipped as dependencies or generated output: `build`, `coverage`, `dist`/
   );
 });
 

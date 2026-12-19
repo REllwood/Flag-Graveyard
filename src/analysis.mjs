@@ -47,7 +47,7 @@ function fixedVariant(flag, environments) {
   return variants.size === 1 ? [...variants][0] : null;
 }
 
-export function buildInventory(snapshotInput, scanResults) {
+export function buildInventory(snapshotInput, scanResults, { skippedFolders = [] } = {}) {
   const { snapshot, issues } = validateSnapshot(snapshotInput);
   if (issues.length > 0) return { ok: false, issues, flags: [], unknownCodeKeys: [] };
   const references = scanResults.flatMap((result) => result.references);
@@ -95,6 +95,7 @@ export function buildInventory(snapshotInput, scanResults) {
     flags,
     dynamicReferences,
     skippedFiles,
+    skippedFolders,
     unknownCodeKeys: [...byKey.keys()]
       .filter((key) => !providerKeys.has(key))
       .sort()
@@ -133,6 +134,12 @@ export function renderMarkdown(inventory) {
     "This report is evidence for human review. It does not declare a flag safe to remove.",
     ""
   ];
+  if (inventory.skippedFolders.length > 0) {
+    lines.push(
+      `Folders skipped as dependencies or generated output: ${inventory.skippedFolders.map(inlineCode).join(", ")}`,
+      ""
+    );
+  }
   for (const flag of inventory.flags) {
     lines.push(`## ${inlineCode(flag.key)}`, "");
     lines.push(`- Lifecycle: ${escapeMarkdown(flag.lifecycle)}`);
