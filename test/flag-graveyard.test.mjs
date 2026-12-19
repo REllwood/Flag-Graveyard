@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildInventory, renderMarkdown } from "../src/analysis.mjs";
-import { scanSource } from "../src/scanner.mjs";
+import { isSupportedSource, scanSource } from "../src/scanner.mjs";
 
 const snapshot = {
   capturedAt: "2026-01-01T00:00:00.000Z",
@@ -307,4 +307,11 @@ test("skips dependency and generated output folders", () => {
     JSON.parse(result.stdout).unknownCodeKeys.map((entry) => entry.key),
     ["kept"]
   );
+});
+
+test("scans TypeScript module files with .mts and .cts extensions", () => {
+  for (const name of ["module.mts", "common.cts", "LOUD.MTS"]) {
+    assert.equal(isSupportedSource(name), true, name);
+  }
+  assert.equal(isSupportedSource("notes.txt"), false);
 });

@@ -1,4 +1,4 @@
-const supportedExtensions = new Set([".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx"]);
+const supportedExtensions = new Set([".js", ".mjs", ".cjs", ".jsx", ".ts", ".mts", ".cts", ".tsx"]);
 export const maxSourceSize = 2_000_000;
 
 function lineCounter(source) {
