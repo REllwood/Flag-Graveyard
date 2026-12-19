@@ -148,7 +148,7 @@ export function scanSource(sourceInput, file = "<memory>") {
     {
       kind: "evaluation",
       expression:
-        /\b(?:flags?\.(?:isEnabled|enabled|get|variation)|featureFlag)\s*\(\s*([^,\n)]+)/g
+        /\b(?:flags?\??\.(?:isEnabled|enabled|get|variation)|featureFlag)\s*(?:\?\.\s*)?(?:<(?:[^<>()]|<[^<>()]*>)*>\s*)?\(\s*([^,\n)]+)/g
     },
     {
       kind: "component",

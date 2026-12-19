@@ -101,6 +101,28 @@ test("keeps scanning after JSX closing tags and apostrophes in JSX text", () => 
   assert.equal(result.dynamicReferences.length, 0);
 });
 
+test("finds optional-chained and TypeScript generic flag calls", () => {
+  const result = scanSource(
+    [
+      'flags?.isEnabled("finished");',
+      'flags.isEnabled?.("optional-call");',
+      'flags.get<boolean>("generic");',
+      'flags.variation<Record<string, boolean>>("nested", {});'
+    ].join("\n"),
+    "calls.ts"
+  );
+  assert.deepEqual(
+    result.references.map(({ key, line }) => ({ key, line })),
+    [
+      { key: "finished", line: 1 },
+      { key: "optional-call", line: 2 },
+      { key: "generic", line: 3 },
+      { key: "nested", line: 4 }
+    ]
+  );
+  assert.equal(result.dynamicReferences.length, 0);
+});
+
 test("combines archived state, fixed variants and exact code evidence", () => {
   const scan = scanSource('flags.isEnabled("finished")', "checkout.ts");
   const inventory = buildInventory(snapshot, [scan]);
