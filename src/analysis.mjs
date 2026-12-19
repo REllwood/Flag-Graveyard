@@ -13,8 +13,8 @@ export function validateSnapshot(input) {
   }
   const keys = new Set();
   for (const flag of snapshot.flags) {
-    if (!flag?.key?.trim()) {
-      issues.push("Every flag requires a non-empty key.");
+    if (typeof flag?.key !== "string" || !flag.key.trim()) {
+      issues.push("Every flag requires a non-empty string key.");
       continue;
     }
     if (keys.has(flag.key)) issues.push(`Duplicate flag key "${flag.key}".`);

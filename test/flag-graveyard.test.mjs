@@ -147,6 +147,14 @@ test("combines archived state, fixed variants and exact code evidence", () => {
   assert.equal(inventory.flags.find((flag) => flag.key === "active").candidate, false);
 });
 
+test("reports a non-string flag key as a snapshot issue", () => {
+  const malformed = structuredClone(snapshot);
+  malformed.flags[0].key = 5;
+  const inventory = buildInventory(malformed, []);
+  assert.equal(inventory.ok, false);
+  assert.deepEqual(inventory.issues, ["Every flag requires a non-empty string key."]);
+});
+
 test("reports code keys absent from the supplied snapshot", () => {
   const inventory = buildInventory(snapshot, [
     scanSource('featureFlag("unknown-key")', "unknown.ts")
