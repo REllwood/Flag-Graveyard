@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildInventory, renderMarkdown } from "../src/analysis.mjs";
 import { scanSource } from "../src/scanner.mjs";
@@ -28,6 +31,30 @@ const snapshot = {
     }
   ]
 };
+
+function scanTree(files, ...options) {
+  const root = mkdtempSync(path.join(tmpdir(), "flag-graveyard-"));
+  try {
+    for (const [name, content] of Object.entries(files)) {
+      mkdirSync(path.dirname(path.join(root, name)), { recursive: true });
+      writeFileSync(path.join(root, name), content);
+    }
+    writeFileSync(path.join(root, "snapshot.json"), JSON.stringify(snapshot));
+    return spawnSync(
+      process.execPath,
+      [
+        fileURLToPath(new URL("../src/cli.mjs", import.meta.url)),
+        "scan",
+        path.join(root, "snapshot.json"),
+        path.join(root, "source"),
+        ...options
+      ],
+      { encoding: "utf8" }
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
 
 test("finds literal calls and component references with source lines", () => {
   const result = scanSource(
@@ -250,4 +277,19 @@ test("rejects unknown command-line options instead of ignoring them", () => {
     assert.equal(result.status, 2);
     assert.match(result.stdout, /Usage:/);
   }
+});
+
+test("skips a file over the size limit, reports it and keeps scanning", () => {
+  const result = scanTree(
+    {
+      "source/app.ts": 'flags.isEnabled("finished");',
+      "source/vendor.js": `// ${"x".repeat(2_000_001)}`
+    },
+    "--format=markdown",
+    "--strict"
+  );
+  assert.equal(result.status, 1);
+  assert.match(result.stdout, /`app\.ts:1`/);
+  assert.match(result.stdout, /Skipped `vendor\.js` because it exceeds the 2 MB scan limit\./);
+  assert.match(result.stderr, /Skipping vendor\.js/);
 });

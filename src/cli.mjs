@@ -3,7 +3,7 @@
 import { lstat, readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { buildInventory, renderMarkdown } from "./analysis.mjs";
-import { isSupportedSource, scanSource } from "./scanner.mjs";
+import { isSupportedSource, maxSourceSize, scanSource } from "./scanner.mjs";
 
 const [command, snapshotPath, sourceRoot, ...options] = process.argv.slice(2);
 const format =
@@ -35,7 +35,7 @@ async function collectFiles(root, current = root) {
     if (details.isDirectory()) {
       files.push(...(await collectFiles(root, candidate)));
     } else if (details.isFile() && isSupportedSource(entry.name)) {
-      files.push(candidate);
+      files.push({ path: candidate, size: details.size });
     }
   }
   return files;
@@ -61,9 +61,18 @@ if (!command || command === "--help" || command === "-h") {
     process.stderr.write(`Scanning ${files.length} supported source file${files.length === 1 ? "" : "s"}…\n`);
     const results = [];
     for (const file of files) {
-      results.push(
-        scanSource(await readFile(file, "utf8"), path.relative(root, file))
-      );
+      const relative = path.relative(root, file.path);
+      if (file.size > maxSourceSize) {
+        const reason = "exceeds the 2 MB scan limit";
+        process.stderr.write(`Skipping ${relative}: it ${reason}.\n`);
+        results.push({
+          references: [],
+          dynamicReferences: [],
+          skippedFiles: [{ file: relative, reason }]
+        });
+        continue;
+      }
+      results.push(scanSource(await readFile(file.path, "utf8"), relative));
     }
     process.stderr.write("Combining code references with snapshot evidence…\n");
     const inventory = buildInventory(snapshot, results);
@@ -78,7 +87,9 @@ if (!command || command === "--help" || command === "-h") {
     );
     process.exitCode =
       strict &&
-      (inventory.dynamicReferences.length > 0 || inventory.unknownCodeKeys.length > 0)
+      (inventory.dynamicReferences.length > 0 ||
+        inventory.unknownCodeKeys.length > 0 ||
+        inventory.skippedFiles.length > 0)
         ? 1
         : 0;
   } catch (error) {

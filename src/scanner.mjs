@@ -1,4 +1,5 @@
 const supportedExtensions = new Set([".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx"]);
+export const maxSourceSize = 2_000_000;
 
 function lineCounter(source) {
   let offset = 0;
@@ -152,7 +153,7 @@ function lexicalCodeMap(source) {
 
 export function scanSource(sourceInput, file = "<memory>") {
   const source = String(sourceInput);
-  if (source.length > 2_000_000) {
+  if (source.length > maxSourceSize) {
     throw new RangeError(`Source file "${file}" exceeds the 2 MB scan limit.`);
   }
   const references = [];

@@ -41,6 +41,7 @@ export function buildInventory(snapshotInput, scanResults) {
   if (issues.length > 0) return { ok: false, issues, flags: [], unknownCodeKeys: [] };
   const references = scanResults.flatMap((result) => result.references);
   const dynamicReferences = scanResults.flatMap((result) => result.dynamicReferences);
+  const skippedFiles = scanResults.flatMap((result) => result.skippedFiles ?? []);
   const byKey = new Map();
   for (const reference of references) {
     if (!byKey.has(reference.key)) byKey.set(reference.key, []);
@@ -82,6 +83,7 @@ export function buildInventory(snapshotInput, scanResults) {
     },
     flags,
     dynamicReferences,
+    skippedFiles,
     unknownCodeKeys: [...byKey.keys()]
       .filter((key) => !providerKeys.has(key))
       .sort()
@@ -141,7 +143,11 @@ export function renderMarkdown(inventory) {
     lines.push("");
   }
   lines.push("## Coverage gaps", "");
-  if (inventory.dynamicReferences.length === 0 && inventory.unknownCodeKeys.length === 0) {
+  if (
+    inventory.dynamicReferences.length === 0 &&
+    inventory.unknownCodeKeys.length === 0 &&
+    inventory.skippedFiles.length === 0
+  ) {
     lines.push("No dynamic or provider-unknown references were found by the supported scanner.");
   } else {
     for (const reference of inventory.dynamicReferences) {
@@ -151,6 +157,9 @@ export function renderMarkdown(inventory) {
     }
     for (const unknown of inventory.unknownCodeKeys) {
       lines.push(`- Code key ${inlineCode(unknown.key)} is absent from the supplied snapshot.`);
+    }
+    for (const skipped of inventory.skippedFiles) {
+      lines.push(`- Skipped ${inlineCode(skipped.file)} because it ${escapeMarkdown(skipped.reason)}.`);
     }
   }
   return `${lines.join("\n")}\n`;
