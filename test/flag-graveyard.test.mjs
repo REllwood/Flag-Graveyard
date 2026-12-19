@@ -293,3 +293,18 @@ test("skips a file over the size limit, reports it and keeps scanning", () => {
   assert.match(result.stdout, /Skipped `vendor\.js` because it exceeds the 2 MB scan limit\./);
   assert.match(result.stderr, /Skipping vendor\.js/);
 });
+
+test("skips dependency and generated output folders", () => {
+  const generated = ["node_modules", "dist", "build", "out", "coverage", ".next"];
+  const result = scanTree(
+    Object.fromEntries([
+      ["source/app.ts", 'flags.get("kept");'],
+      ...generated.map((folder) => [`source/${folder}/bundle.js`, `flags.get("${folder}");`])
+    ])
+  );
+  assert.equal(result.status, 0);
+  assert.deepEqual(
+    JSON.parse(result.stdout).unknownCodeKeys.map((entry) => entry.key),
+    ["kept"]
+  );
+});

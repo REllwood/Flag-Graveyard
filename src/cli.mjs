@@ -12,6 +12,18 @@ const strict = options.includes("--strict");
 const unknownOptions = options.filter(
   (option) => option !== "--strict" && !option.startsWith("--format=")
 );
+const skippedDirectories = new Set([
+  ".git",
+  "node_modules",
+  "dist",
+  "build",
+  "out",
+  "coverage",
+  ".next",
+  ".nuxt",
+  ".svelte-kit",
+  ".turbo"
+]);
 
 function help() {
   console.log(`Flag Graveyard v0.1
@@ -28,7 +40,7 @@ async function collectFiles(root, current = root) {
   const entries = await readdir(current, { withFileTypes: true });
   const files = [];
   for (const entry of entries.sort((first, second) => first.name.localeCompare(second.name))) {
-    if (["node_modules", ".git", "dist", "coverage"].includes(entry.name)) continue;
+    if (skippedDirectories.has(entry.name)) continue;
     const candidate = path.join(current, entry.name);
     const details = await lstat(candidate);
     if (details.isSymbolicLink()) continue;
