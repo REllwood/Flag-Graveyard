@@ -159,6 +159,10 @@ export function scanSource(sourceInput, file = "<memory>") {
   for (const pattern of patterns) {
     for (const match of source.matchAll(pattern.expression)) {
       if (!codePositions[match.index ?? 0]) continue;
+      // "function featureFlag(key)" declares a helper. It does not read a flag.
+      if (/\bfunction\s*\*?\s*$/.test(source.slice(Math.max(0, match.index - 40), match.index))) {
+        continue;
+      }
       const argument = match[1].trim();
       const literal =
         /^["'][^"']+["']$/.test(argument)

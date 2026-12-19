@@ -123,6 +123,20 @@ test("finds optional-chained and TypeScript generic flag calls", () => {
   assert.equal(result.dynamicReferences.length, 0);
 });
 
+test("does not count a featureFlag helper declaration as a reference", () => {
+  const result = scanSource(
+    [
+      "export function featureFlag(name: string): boolean {",
+      "  return client.variation(name, false);",
+      "}",
+      'featureFlag("finished");'
+    ].join("\n"),
+    "helpers.ts"
+  );
+  assert.deepEqual(result.references.map((reference) => reference.key), ["finished"]);
+  assert.equal(result.dynamicReferences.length, 0);
+});
+
 test("combines archived state, fixed variants and exact code evidence", () => {
   const scan = scanSource('flags.isEnabled("finished")', "checkout.ts");
   const inventory = buildInventory(snapshot, [scan]);
