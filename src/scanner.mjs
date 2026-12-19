@@ -33,6 +33,7 @@ function lexicalCodeMap(source) {
   const code = new Uint8Array(source.length);
   let state = "code";
   let inCharacterClass = false;
+  let quoteFollowsEquals = false;
   let braceDepth = 0;
   const templateBoundaries = [];
 
@@ -62,8 +63,9 @@ function lexicalCodeMap(source) {
       const terminator = state === "single-quote" ? "'" : '"';
       if (current === terminator) state = "code";
       // A line break ends a quoted literal, as it does in JavaScript, so an
-      // apostrophe in JSX text cannot hide the lines that follow it.
-      if (current === "\n") {
+      // apostrophe in JSX text cannot hide the lines that follow it. A JSX
+      // attribute value such as className="..." may span lines, so it stays open.
+      if (current === "\n" && !quoteFollowsEquals) {
         state = "code";
         code[index] = 1;
       }
@@ -120,6 +122,7 @@ function lexicalCodeMap(source) {
     }
     if (current === "'" || current === '"' || current === "`") {
       code[index] = 0;
+      quoteFollowsEquals = source[index - 1] === "=";
       state =
         current === "'" ? "single-quote" : current === '"' ? "double-quote" : "template";
       continue;

@@ -120,6 +120,17 @@ test("keeps scanning after JSX closing tags and apostrophes in JSX text", () => 
   assert.equal(result.dynamicReferences.length, 0);
 });
 
+test("keeps a multi-line JSX attribute value as one string", () => {
+  const result = scanSource(
+    ['<div className="flex', '  gap-2">{flags.get("finished")}</div>'].join("\n"),
+    "layout.tsx"
+  );
+  assert.deepEqual(
+    result.references.map(({ key, line }) => ({ key, line })),
+    [{ key: "finished", line: 2 }]
+  );
+});
+
 test("finds optional-chained and TypeScript generic flag calls", () => {
   const result = scanSource(
     [
