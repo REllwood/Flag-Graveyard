@@ -9,6 +9,9 @@ const [command, snapshotPath, sourceRoot, ...options] = process.argv.slice(2);
 const format =
   options.find((option) => option.startsWith("--format="))?.split("=")[1] ?? "json";
 const strict = options.includes("--strict");
+const unknownOptions = options.filter(
+  (option) => option !== "--strict" && !option.startsWith("--format=")
+);
 
 function help() {
   console.log(`Flag Graveyard v0.1
@@ -44,7 +47,8 @@ if (!command || command === "--help" || command === "-h") {
   command !== "scan" ||
   !snapshotPath ||
   !sourceRoot ||
-  !["json", "markdown"].includes(format)
+  !["json", "markdown"].includes(format) ||
+  unknownOptions.length > 0
 ) {
   help();
   process.exitCode = 2;

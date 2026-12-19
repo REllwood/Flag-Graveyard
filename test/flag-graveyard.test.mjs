@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { buildInventory, renderMarkdown } from "../src/analysis.mjs";
 import { scanSource } from "../src/scanner.mjs";
 
@@ -182,4 +184,25 @@ test("neutralises imported HTML and Markdown in reports", () => {
   assert.doesNotMatch(report, /<img|<script>/);
   assert.match(report, /&lt;img/);
   assert.match(report, /\\\*\\\*owner\\\*\\\*/);
+});
+
+test("rejects unknown command-line options instead of ignoring them", () => {
+  const run = (...options) =>
+    spawnSync(
+      process.execPath,
+      [
+        fileURLToPath(new URL("../src/cli.mjs", import.meta.url)),
+        "scan",
+        fileURLToPath(new URL("../examples/provider-snapshot.json", import.meta.url)),
+        fileURLToPath(new URL("../examples/source", import.meta.url)),
+        ...options
+      ],
+      { encoding: "utf8" }
+    );
+  assert.equal(run("--format=markdown", "--strict").status, 1);
+  for (const options of [["--strcit"], ["--format", "markdown"]]) {
+    const result = run(...options);
+    assert.equal(result.status, 2);
+    assert.match(result.stdout, /Usage:/);
+  }
 });
