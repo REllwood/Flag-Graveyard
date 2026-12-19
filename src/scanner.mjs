@@ -1,7 +1,18 @@
 const supportedExtensions = new Set([".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx"]);
 
-function lineAt(source, offset) {
-  return source.slice(0, offset).split("\n").length;
+function lineCounter(source) {
+  let offset = 0;
+  let line = 1;
+  return (target) => {
+    if (target < offset) {
+      offset = 0;
+      line = 1;
+    }
+    for (; offset < target; offset += 1) {
+      if (source[offset] === "\n") line += 1;
+    }
+    return line;
+  };
 }
 
 function unquote(value) {
@@ -144,6 +155,7 @@ export function scanSource(sourceInput, file = "<memory>") {
   const references = [];
   const dynamicReferences = [];
   const codePositions = lexicalCodeMap(source);
+  const lineAt = lineCounter(source);
   const patterns = [
     {
       kind: "evaluation",
@@ -172,7 +184,7 @@ export function scanSource(sourceInput, file = "<memory>") {
             : null;
       const record = {
         file,
-        line: lineAt(source, match.index ?? 0),
+        line: lineAt(match.index ?? 0),
         kind: pattern.kind,
         expression: match[0].slice(0, 180)
       };

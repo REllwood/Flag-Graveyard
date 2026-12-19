@@ -43,6 +43,23 @@ test("finds literal calls and component references with source lines", () => {
   );
 });
 
+test("reports source lines when call and component matches interleave", () => {
+  const result = scanSource(
+    ['<FlagGate flagKey="first" />', "", 'flags.get("second");', '<FeatureFlag name="third" />'].join(
+      "\n"
+    ),
+    "order.tsx"
+  );
+  assert.deepEqual(
+    result.references.map(({ key, line }) => ({ key, line })),
+    [
+      { key: "second", line: 3 },
+      { key: "first", line: 1 },
+      { key: "third", line: 4 }
+    ]
+  );
+});
+
 test("retains dynamic references as an explicit coverage blocker", () => {
   const scan = scanSource("flags.get(flagName)", "dynamic.ts");
   const inventory = buildInventory(snapshot, [scan]);
