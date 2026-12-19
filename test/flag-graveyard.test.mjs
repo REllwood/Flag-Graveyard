@@ -248,6 +248,16 @@ test("reports a non-string flag key as a snapshot issue", () => {
   assert.deepEqual(inventory.issues, ["Every flag requires a non-empty string key."]);
 });
 
+test("reports a fixed environment without a named variant as a snapshot issue", () => {
+  const malformed = structuredClone(snapshot);
+  malformed.flags[0].environments.production.variant = false;
+  const inventory = buildInventory(malformed, []);
+  assert.equal(inventory.ok, false);
+  assert.deepEqual(inventory.issues, [
+    'Flag "finished" is fixed in "production" without a named variant.'
+  ]);
+});
+
 test("reports code keys absent from the supplied snapshot", () => {
   const inventory = buildInventory(snapshot, [
     scanSource('featureFlag("unknown-key")', "unknown.ts")

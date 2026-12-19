@@ -24,6 +24,12 @@ export function validateSnapshot(input) {
     }
     if (!flag.environments || typeof flag.environments !== "object") {
       issues.push(`Flag "${flag.key}" requires environment state.`);
+      continue;
+    }
+    for (const [environment, state] of Object.entries(flag.environments)) {
+      if (state?.mode === "fixed" && (typeof state.variant !== "string" || !state.variant.trim())) {
+        issues.push(`Flag "${flag.key}" is fixed in "${environment}" without a named variant.`);
+      }
     }
   }
   return { snapshot, issues };
