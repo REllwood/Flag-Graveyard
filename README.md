@@ -17,7 +17,7 @@ Every feature flag starts as a short experiment. Plenty are still in the code a 
 - Imports a snapshot of your flags in a neutral JSON format
 - Scans JavaScript and TypeScript for flag calls and component props
 - Ignores flag-like text inside comments and strings
-- Lists dynamic lookups it couldn't resolve, instead of guessing
+- Lists dynamic lookups it could not resolve, instead of guessing
 - Writes a Markdown inventory for review, and never changes your code or your provider
 
 ## Quick start
