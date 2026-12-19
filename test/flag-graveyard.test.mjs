@@ -131,6 +131,23 @@ test("keeps a multi-line JSX attribute value as one string", () => {
   );
 });
 
+test("reads component flag names after props that contain JSX or arrow functions", () => {
+  const result = scanSource(
+    [
+      '<FeatureFlag fallback={() => null} name="finished">x</FeatureFlag>',
+      '<FeatureFlag fallback={<input name="search" />} name="active">y</FeatureFlag>'
+    ].join("\n"),
+    "gates.tsx"
+  );
+  assert.deepEqual(
+    result.references.map(({ key, line }) => ({ key, line })),
+    [
+      { key: "finished", line: 1 },
+      { key: "active", line: 2 }
+    ]
+  );
+});
+
 test("finds optional-chained and TypeScript generic flag calls", () => {
   const result = scanSource(
     [

@@ -167,7 +167,7 @@ export function scanSource(sourceInput, file = "<memory>") {
     },
     {
       kind: "component",
-      expression: /<(?:FeatureFlag|FlagGate)\b[^>]*\b(?:name|flagKey)\s*=\s*({[^}]+}|["'][^"']+["'])/g
+      expression: /<(?:FeatureFlag|FlagGate)\b(?:[^>{]|\{(?:[^{}]|\{[^{}]*\})*\})*\b(?:name|flagKey)\s*=\s*({[^}]+}|["'][^"']+["'])/g
     }
   ];
 
