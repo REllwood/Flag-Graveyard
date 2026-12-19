@@ -78,6 +78,29 @@ test("scans template substitutions while ignoring their literal text", () => {
   assert.equal(result.dynamicReferences[0].keyExpression, "dynamicKey");
 });
 
+test("keeps scanning after JSX closing tags and apostrophes in JSX text", () => {
+  const result = scanSource(
+    [
+      "<section>",
+      "  <h1>Today's offers</h1>",
+      '  {flags.isEnabled("finished") ? <Promo /> : null}',
+      '  <FeatureFlag name="first"><A /></FeatureFlag>',
+      '  <FeatureFlag name="second"><B /></FeatureFlag>',
+      "</section>"
+    ].join("\n"),
+    "page.tsx"
+  );
+  assert.deepEqual(
+    result.references.map(({ key, line }) => ({ key, line })),
+    [
+      { key: "finished", line: 3 },
+      { key: "first", line: 4 },
+      { key: "second", line: 5 }
+    ]
+  );
+  assert.equal(result.dynamicReferences.length, 0);
+});
+
 test("combines archived state, fixed variants and exact code evidence", () => {
   const scan = scanSource('flags.isEnabled("finished")', "checkout.ts");
   const inventory = buildInventory(snapshot, [scan]);

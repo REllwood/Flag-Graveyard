@@ -9,6 +9,8 @@ function unquote(value) {
 }
 
 function beginsRegularExpression(source, index) {
+  // Treat "</" as a JSX closing tag, not the start of a regular expression.
+  if (source[index - 1] === "<") return false;
   const prefix = source.slice(0, index).trimEnd();
   if (!prefix) return true;
   const previous = prefix.at(-1);
@@ -48,6 +50,12 @@ function lexicalCodeMap(source) {
       }
       const terminator = state === "single-quote" ? "'" : '"';
       if (current === terminator) state = "code";
+      // A line break ends a quoted literal, as it does in JavaScript, so an
+      // apostrophe in JSX text cannot hide the lines that follow it.
+      if (current === "\n") {
+        state = "code";
+        code[index] = 1;
+      }
       continue;
     }
     if (state === "template") {
@@ -70,6 +78,11 @@ function lexicalCodeMap(source) {
     if (state === "regular-expression") {
       if (current === "\\") {
         index += 1;
+        continue;
+      }
+      if (current === "\n") {
+        state = "code";
+        code[index] = 1;
         continue;
       }
       if (current === "[") inCharacterClass = true;
