@@ -147,6 +147,25 @@ test("keeps scanning after JSX closing tags and apostrophes in JSX text", () => 
   assert.equal(result.dynamicReferences.length, 0);
 });
 
+test("finds a flag call on the same JSX line as an apostrophe or stray quote", () => {
+  const result = scanSource(
+    [
+      "<p>Today's offers {flags.isEnabled('finished') && <Offer />}</p>",
+      '<p>The \'90s {flags.get("active")}</p>',
+      "function label() { return'flags.get(hidden)' }"
+    ].join("\n"),
+    "copy.tsx"
+  );
+  assert.deepEqual(
+    result.references.map(({ key, line }) => ({ key, line })),
+    [
+      { key: "finished", line: 1 },
+      { key: "active", line: 2 }
+    ]
+  );
+  assert.equal(result.dynamicReferences.length, 0);
+});
+
 test("keeps a multi-line JSX attribute value as one string", () => {
   const result = scanSource(
     ['<div className="flex', '  gap-2">{flags.get("finished")}</div>'].join("\n"),

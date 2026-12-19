@@ -30,11 +30,30 @@ function beginsRegularExpression(source, index) {
   return /\b(?:return|throw|case|delete|typeof|void|new|in|of|yield|await)$/.test(prefix);
 }
 
+// Words that can sit directly before a string literal in valid code, as in
+// minified "return'x'" or "case'x':". After any other word, a quote between
+// two letters is an apostrophe in JSX text, as in "Today's".
+const wordsBeforeStrings = new Set([
+  "as", "async", "await", "case", "default", "delete", "do", "else", "export",
+  "extends", "from", "get", "import", "in", "instanceof", "new", "of", "return",
+  "set", "static", "throw", "typeof", "void", "yield"
+]);
+
+function isApostrophe(source, index) {
+  if (!/[a-z]/i.test(source[index - 1] ?? "") || !/[a-z]/i.test(source[index + 1] ?? "")) {
+    return false;
+  }
+  const word = /[\w$]+$/.exec(source.slice(Math.max(0, index - 20), index))?.[0];
+  return !wordsBeforeStrings.has(word);
+}
+
 function lexicalCodeMap(source) {
   const code = new Uint8Array(source.length);
   let state = "code";
   let inCharacterClass = false;
   let quoteFollowsEquals = false;
+  let quoteStart = 0;
+  let rewoundAt = -1;
   let braceDepth = 0;
   const templateBoundaries = [];
 
@@ -62,13 +81,21 @@ function lexicalCodeMap(source) {
         continue;
       }
       const terminator = state === "single-quote" ? "'" : '"';
-      if (current === terminator) state = "code";
-      // A line break ends a quoted literal, as it does in JavaScript, so an
-      // apostrophe in JSX text cannot hide the lines that follow it. A JSX
-      // attribute value such as className="..." may span lines, so it stays open.
-      if (current === "\n" && !quoteFollowsEquals) {
+      if (current === terminator) {
         state = "code";
-        code[index] = 1;
+      } else if ((current === "\n" || index === source.length - 1) && !quoteFollowsEquals) {
+        // A quoted literal cannot span lines in JavaScript, so a quote left open
+        // at a line break was text, such as a stray quote in JSX. Read the rest
+        // of that line again as code, once per line so the scan stays linear.
+        // A JSX attribute value such as className="..." may span lines, so it
+        // stays open.
+        state = "code";
+        if (rewoundAt !== index) {
+          rewoundAt = index;
+          index = quoteStart;
+        } else if (current === "\n") {
+          code[index] = 1;
+        }
       }
       continue;
     }
@@ -121,9 +148,11 @@ function lexicalCodeMap(source) {
       index += 1;
       continue;
     }
+    if (current === "'" && isApostrophe(source, index)) continue;
     if (current === "'" || current === '"' || current === "`") {
       code[index] = 0;
       quoteFollowsEquals = source[index - 1] === "=";
+      quoteStart = index;
       state =
         current === "'" ? "single-quote" : current === '"' ? "double-quote" : "template";
       continue;
